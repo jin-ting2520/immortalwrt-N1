@@ -7,14 +7,15 @@
 - ImmortalWrt `openwrt-24.10`、`openwrt-25.12` 双版本构建
 - N1 Amlogic 支持、zram 512 MB、irqbalance、USB 存储和常用管理工具
 - 系统工具：CPU 调频（`luci-app-cpufreq`）、断网自动重启（`watchcat`）、ACME 证书管理（`luci-app-acme`）
-- 24.10 使用原生 Go 和兼容该工具链的 OpenList 4.1.10，25.12 使用 Go 27.x 并在每次构建时跟随 OpenList 最新 Release
+- 24.10 的 OpenList 固定 4.1.10，25.12 跟随最新 Release；两个版本都使用 Go 27.x（mosdns 5.3.4 需要 Go >= 1.24.9）
 - Nginx HTTPS 反向代理与 LuCI 管理器
+- DNS：mosdns（可选，5.3.4 + LuCI 1.7.15；与 dnsmasq/OpenClash/HomeProxy 的 DNS 只保留一个入口）
 - 代理与文件服务：OpenClash、HomeProxy、OpenList、EasyTier、DDNS-Go
 - 应用与远程访问：iStore、Cloudflared
 - Argon 主题与配置页（24.10 为独立插件，25.12 已并入主题）
 - 不包含 Docker、dockerd、containerd、Dockerman，也不包含无线驱动和 wpad
 
-OpenClash、HomeProxy、EasyTier、OpenList WAN 访问和 Cloudflared 默认不会自动启用或写入业务参数。OpenClash 与 HomeProxy 都是代理平台，同时启用会争用防火墙和 DNS，建议只启用其中一个。
+OpenClash、HomeProxy、EasyTier、OpenList WAN 访问和 Cloudflared 默认不会自动启用或写入业务参数。OpenClash 与 HomeProxy 都是代理平台，同时启用会争用防火墙和 DNS，建议只启用其中一个。mosdns 与 dnsmasq/OpenClash/HomeProxy 的 DNS 也只保留一个入口。
 
 ## 默认端口
 

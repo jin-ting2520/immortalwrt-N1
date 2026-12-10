@@ -13,6 +13,7 @@ readonly AMLOGIC_REF="26.11.0801-js"
 readonly EASYTier_REF="v2.6.4"
 readonly NGINX_MANAGER_REF="v1.8.11-1"
 readonly ISTORE_COMMIT="a97ace34f2da358a015b094d326bba2697697f2e"
+readonly MOSDNS_REF="v5.3.4-r15"
 
 trap 'printf "diy.sh failed at line %s: %s\n" "${BASH_LINENO[0]}" "${BASH_COMMAND}" >&2' ERR
 trap 'rm -rf -- "${TMP_DIR}"' EXIT
@@ -20,11 +21,11 @@ trap 'rm -rf -- "${TMP_DIR}"' EXIT
 # 删除上游可能残留的同名插件目录，避免重复定义。
 rm -rf -- package/luci-app-amlogic
 
-# 引入第三方插件。24.10 保留上游 Go feed，OpenList 固定为兼容 Go 1.23 的最后版本；
-# 25.12 用 OpenListTeam 的 Go 27.x 替换 feed，满足 OpenList 的 go 1.26.4/toolchain 1.27.3。
+# 两个版本都用 OpenListTeam 的 Go 27.x：mosdns 5.3.4 的 go.mod 要求 Go >= 1.24.9。
+# 24.10 的 OpenList 仍固定 4.1.10；25.12 跟随最新 Release。
+rm -rf -- feeds/packages/lang/golang
+git clone --depth=1 --branch 27.x https://github.com/OpenListTeam/packages_lang_golang.git feeds/packages/lang/golang
 if [ "${REPO_BRANCH:-openwrt-25.12}" = "openwrt-25.12" ]; then
-  rm -rf -- feeds/packages/lang/golang
-  git clone --depth=1 --branch 27.x https://github.com/OpenListTeam/packages_lang_golang.git feeds/packages/lang/golang
   OPENLIST_REF="$(
     curl -fsSL https://api.github.com/repos/OpenListTeam/OpenList/releases/latest |
       python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
@@ -37,7 +38,6 @@ if [ "${REPO_BRANCH:-openwrt-25.12}" = "openwrt-25.12" ]; then
     https://github.com/OpenListTeam/OpenList-OpenWRT.git \
     "refs/tags/${OPENLIST_REF}" >/dev/null
 else
-  # OpenList 4.2.x 要求 Go 1.24+，v4.1.10 是 24.10 原生 Go 1.23 可用的最后版本。
   OPENLIST_REF="v4.1.10"
 fi
 
@@ -45,6 +45,13 @@ git clone --depth=1 --branch "${AMLOGIC_REF}" https://github.com/ophub/luci-app-
 git clone --depth=1 --branch "${EASYTier_REF}" https://github.com/EasyTier/luci-app-easytier.git package/luci-app-easytier
 git clone --depth=1 --branch "${NGINX_MANAGER_REF}" https://github.com/hello-yunshu/luci-app-nginx-manager.git package/luci-app-nginx-manager
 git clone --depth=1 --branch "${OPENLIST_REF}" https://github.com/OpenListTeam/OpenList-OpenWRT.git package/openlist
+
+# mosdns：LuCI 应用 + 5.3.4 内核 + geo2txt，固定 tag，24.10/25.12 共用。
+# feed 自带 mosdns 5.3.3（带自己的 init/config）；改用仓库的 5.3.4，移除 feed 安装链接避免同名和文件冲突。
+rm -rf -- package/luci-app-mosdns package/mosdns package/geo2txt
+git clone --depth=1 --branch "${MOSDNS_REF}" https://github.com/sbwml/luci-app-mosdns.git "${TMP_DIR}/mosdns"
+cp -a -- "${TMP_DIR}/mosdns/luci-app-mosdns" "${TMP_DIR}/mosdns/mosdns" "${TMP_DIR}/mosdns/geo2txt" package/
+rm -rf -- package/feeds/packages/mosdns
 
 # iStore：仓库没有 tag，固定到 commit；两个版本都复制。
 rm -rf -- package/luci-app-store package/luci-lib-taskd package/luci-lib-xterm package/taskd
