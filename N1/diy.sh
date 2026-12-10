@@ -53,6 +53,13 @@ git clone --depth=1 --branch "${MOSDNS_REF}" https://github.com/sbwml/luci-app-m
 cp -a -- "${TMP_DIR}/mosdns/luci-app-mosdns" "${TMP_DIR}/mosdns/mosdns" "${TMP_DIR}/mosdns/geo2txt" package/
 rm -rf -- package/feeds/packages/mosdns
 
+# LuCI 的 CPU 使用率依赖 `top -n1` 的 /^CPU/ 行；procps-ng 的 top 需要 -b 且输出是 %Cpu(s)，
+# 会返回空并让状态页显示“?”。显式调用 BusyBox top。
+luci_rpcd="feeds/luci/modules/luci-base/root/usr/share/rpcd/ucode/luci"
+if [ -f "${luci_rpcd}" ]; then
+  sed -i "s#popen('top -n1 | awk#popen('/bin/busybox top -n1 | awk#" "${luci_rpcd}"
+fi
+
 # iStore：仓库没有 tag，固定到 commit；两个版本都复制。
 rm -rf -- package/luci-app-store package/luci-lib-taskd package/luci-lib-xterm package/taskd
 git init -q "${TMP_DIR}/istore"
@@ -76,7 +83,11 @@ if [ "${REPO_BRANCH:-}" = "openwrt-25.12" ]; then
     sed -i 's/^  DEPENDS:=+acme$/  DEPENDS:=+acme-acmesh/' "${acme_acmesh_mk}"
   fi
   if [ -f feeds/packages/net/cloudflared/Makefile ]; then
-    sed -i 's|golang1\.27/host|golang/host|' feeds/packages/net/cloudflared/Makefile
+    cloudflared_mk="feeds/packages/net/cloudflared/Makefile"
+    sed -i 's|golang1\.27/host|golang/host|' "${cloudflared_mk}"
+    # 2026.12.0 的 go.mod 要求 Go 1.27.4，而 Go 27.x feed 是 1.27.3；回退到 2026.10.6。
+    sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=2026.10.6/' "${cloudflared_mk}"
+    sed -i 's/^PKG_HASH:=.*/PKG_HASH:=eb4d6b02b017cd3e49676934f14fe3025cebb07f9f272cd60dd790a2d812b90b/' "${cloudflared_mk}"
   fi
 fi
 
