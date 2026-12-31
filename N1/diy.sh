@@ -9,10 +9,10 @@ TMP_DIR="$(mktemp -d)"
 readonly TMP_DIR
 
 # 第三方插件固定 tag 或 commit，避免上游变动导致构建不可复现。
-readonly AMLOGIC_REF="26.11.0801-js"
+readonly AMLOGIC_REF="26.12.2401-js"
 readonly EASYTier_REF="v2.6.4"
-readonly NGINX_MANAGER_REF="v1.8.11-1"
-readonly ISTORE_COMMIT="a97ace34f2da358a015b094d326bba2697697f2e"
+readonly NGINX_MANAGER_REF="v1.9.1-2"
+readonly ISTORE_COMMIT="326d21c5a9246f7828db4314349fb2483faf10b0"
 readonly MOSDNS_REF="v5.3.4-r15"
 
 trap 'printf "diy.sh failed at line %s: %s\n" "${BASH_LINENO[0]}" "${BASH_COMMAND}" >&2' ERR
@@ -21,25 +21,23 @@ trap 'rm -rf -- "${TMP_DIR}"' EXIT
 # 删除上游可能残留的同名插件目录，避免重复定义。
 rm -rf -- package/luci-app-amlogic
 
-# 两个版本都用 OpenListTeam 的 Go 27.x：mosdns 5.3.4 的 go.mod 要求 Go >= 1.24.9。
-# 24.10 的 OpenList 仍固定 4.1.10；25.12 跟随最新 Release。
-rm -rf -- feeds/packages/lang/golang
-git clone --depth=1 --branch 27.x https://github.com/OpenListTeam/packages_lang_golang.git feeds/packages/lang/golang
-if [ "${REPO_BRANCH:-openwrt-25.12}" = "openwrt-25.12" ]; then
-  OPENLIST_REF="$(
-    curl -fsSL https://api.github.com/repos/OpenListTeam/OpenList/releases/latest |
-      python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
-  )"
-  case "${OPENLIST_REF}" in
-    v[0-9]*.[0-9]*.[0-9]*) ;;
-    *) printf '无效的 OpenList 最新版本标签: %s\n' "${OPENLIST_REF}" >&2; exit 1 ;;
-  esac
-  git ls-remote --exit-code --tags \
-    https://github.com/OpenListTeam/OpenList-OpenWRT.git \
-    "refs/tags/${OPENLIST_REF}" >/dev/null
-else
-  OPENLIST_REF="v4.1.10"
+# 24.10 原生 Go 1.23 不满足 mosdns 5.3.4（需要 Go >= 1.24.9），用 OpenListTeam 的 Go 27.x 替换；
+# 25.12 自带 Go 1.26.12 / 1.27.5，保留 feed 原生版本。
+if [ "${REPO_BRANCH:-openwrt-24.10}" = "openwrt-24.10" ]; then
+  rm -rf -- feeds/packages/lang/golang
+  git clone --depth=1 --branch 27.x https://github.com/OpenListTeam/packages_lang_golang.git feeds/packages/lang/golang
 fi
+OPENLIST_REF="$(
+  curl -fsSL https://api.github.com/repos/OpenListTeam/OpenList/releases/latest |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])'
+)"
+case "${OPENLIST_REF}" in
+  v[0-9]*.[0-9]*.[0-9]*) ;;
+  *) printf '无效的 OpenList 最新版本标签: %s\n' "${OPENLIST_REF}" >&2; exit 1 ;;
+esac
+git ls-remote --exit-code --tags \
+  https://github.com/OpenListTeam/OpenList-OpenWRT.git \
+  "refs/tags/${OPENLIST_REF}" >/dev/null
 
 git clone --depth=1 --branch "${AMLOGIC_REF}" https://github.com/ophub/luci-app-amlogic.git package/luci-app-amlogic
 git clone --depth=1 --branch "${EASYTier_REF}" https://github.com/EasyTier/luci-app-easytier.git package/luci-app-easytier
@@ -72,7 +70,6 @@ done
 
 # 25.12 的 luci-app-acme 和 acme-acmesh-dnsapi 仍依赖已移除的 acme shorthand；
 # 直接改成依赖 acme-acmesh，避免空包和 Kconfig 递归依赖。
-# cloudflared 固定 golang1.27/host，而 Go feed 已被替换成 golang，需要同步改写。
 if [ "${REPO_BRANCH:-}" = "openwrt-25.12" ]; then
   luci_acme_mk="feeds/luci/applications/luci-app-acme/Makefile"
   acme_acmesh_mk="feeds/packages/net/acme-acmesh/Makefile"
@@ -81,13 +78,6 @@ if [ "${REPO_BRANCH:-}" = "openwrt-25.12" ]; then
   fi
   if [ -f "${acme_acmesh_mk}" ]; then
     sed -i 's/^  DEPENDS:=+acme$/  DEPENDS:=+acme-acmesh/' "${acme_acmesh_mk}"
-  fi
-  if [ -f feeds/packages/net/cloudflared/Makefile ]; then
-    cloudflared_mk="feeds/packages/net/cloudflared/Makefile"
-    sed -i 's|golang1\.27/host|golang/host|' "${cloudflared_mk}"
-    # 2026.12.0 的 go.mod 要求 Go 1.27.4，而 Go 27.x feed 是 1.27.3；回退到 2026.10.6。
-    sed -i 's/^PKG_VERSION:=.*/PKG_VERSION:=2026.10.6/' "${cloudflared_mk}"
-    sed -i 's/^PKG_HASH:=.*/PKG_HASH:=eb4d6b02b017cd3e49676934f14fe3025cebb07f9f272cd60dd790a2d812b90b/' "${cloudflared_mk}"
   fi
 fi
 

@@ -7,7 +7,7 @@
 - ImmortalWrt `openwrt-24.10`、`openwrt-25.12` 双版本构建
 - N1 Amlogic 支持、zram 512 MB、irqbalance、USB 存储和常用管理工具
 - 系统工具：CPU 调频（`luci-app-cpufreq`）、断网自动重启（`watchcat`）、ACME 证书管理（`luci-app-acme`）
-- 24.10 的 OpenList 固定 4.1.10，25.12 跟随最新 Release；两个版本都使用 Go 27.x（mosdns 5.3.4 需要 Go >= 1.24.9）
+- 两个版本的 OpenList 都跟随最新 Release；24.10 用 OpenListTeam Go 27.x（原生 Go 1.23 不满足 mosdns 5.3.4），25.12 保留 feed 自带的 Go 1.26.12/1.27.5
 - Nginx HTTPS 反向代理与 LuCI 管理器
 - DNS：mosdns（可选，5.3.4 + LuCI 1.7.15；与 dnsmasq/OpenClash/HomeProxy 的 DNS 只保留一个入口）
 - 代理与文件服务：OpenClash、HomeProxy、OpenList、EasyTier、DDNS-Go
